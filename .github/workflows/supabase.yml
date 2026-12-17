@@ -4,9 +4,10 @@ name: Supabase (Datenbank, Einstellungen, Edge Function)
 #   apply = false  -> nur Vorschau: zeigt, was sich im Projekt ändern würde. Es wird nichts verändert.
 #   apply = true   -> wendet die Änderungen an.
 # Bei einem Push auf main mit Änderungen in supabase/ werden die Änderungen automatisch angewendet.
+# Ein Push auf den Branch feature/supabase-redesign zeigt immer nur die Vorschau.
 on:
   push:
-    branches: [main]
+    branches: [main, feature/supabase-redesign]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase.yml"
@@ -39,12 +40,12 @@ jobs:
       - name: Vorschau Auth- und Projekt-Einstellungen
         run: npx supabase config diff
       - name: Migrationen anwenden
-        if: github.event_name == 'push' || inputs.apply
+        if: github.ref == 'refs/heads/main' || inputs.apply
         run: npx supabase db push --remote
       - name: Einstellungen anwenden
-        if: github.event_name == 'push' || inputs.apply
+        if: github.ref == 'refs/heads/main' || inputs.apply
         run: npx supabase config push
       - name: Edge Function veröffentlichen
-        if: github.event_name == 'push' || inputs.apply
+        if: github.ref == 'refs/heads/main' || inputs.apply
         run: npx supabase functions deploy redeem-code --use-api
       # ADMIN_CODE wird bewusst NICHT hier gesetzt, sondern nur im Supabase-Dashboard (Edge Functions -> Secrets).
