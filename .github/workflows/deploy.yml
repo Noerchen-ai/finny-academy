@@ -28,9 +28,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # Öffentliche Werte (URL und anon key). Als GitHub-Secrets abgelegt, damit sie nicht im Code stehen.
-          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # Öffentliche Werte (Project URL und publishable key). Sie sind für den Browser gedacht und keine Geheimnisse.
+          VITE_SUPABASE_URL: https://kwmhzfusmbuabsgyatne.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable__ryR1TLTtwhC8uK1nrur_A_ny_UQ1PI
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -17,13 +17,21 @@ enable_refresh_token_rotation = true
 enable_signup = true
 
 [auth.email]
-enable_signup = true
+enabled = true
 enable_confirmations = true
 # Anmeldung per 6-stelligem Code (OTP). Länge und Gültigkeit:
 otp_length = 6
 otp_expiry = 900
 # Max. Mails pro Adresse und Zeitraum
 max_frequency = "60s"
+
+[auth.email.template.confirmation]
+subject = "Dein Anmelde-Code für Finny Academy"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Dein Anmelde-Code für Finny Academy"
+content_path = "./supabase/templates/magic_link.html"
 
 [functions.redeem-code]
 # Die Funktion prüft das Anmelde-Token selbst (und braucht den Aufrufer-Status für die Fehlermeldung).
