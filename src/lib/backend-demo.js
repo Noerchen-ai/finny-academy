@@ -12,9 +12,9 @@ function seed() {
   const users = {};
   names.forEach(([n, d], i) => {
     const id = 'seed-' + n, P = DEF();
-    P.xp = [820, 120, 1240, 45, 560, 0][i]; P.answered = [96, 14, 150, 5, 70, 0][i]; P.first = Math.round(P.answered * .7);
+    P.xp = [820, 120, 1240, 45, 560, 0][i]; P.raceBest = [34, 0, 52, 8, 0, 0][i]; P.chess = { w: [2, 0, 5, 0, 1, 0][i], l: 1, d: 0 }; P.answered = [96, 14, 150, 5, 70, 0][i]; P.first = Math.round(P.answered * .7);
     P.topics = P.answered ? { inv: { n: Math.round(P.answered / 3), ok: Math.round(P.answered / 4) }, kz: { n: Math.round(P.answered / 4), ok: Math.round(P.answered / 6) } } : {};
-    users[id] = { account: { id, email: `${n}@beispiel.de`, display_name: d, role: 'user', plan: i % 3 === 0 ? 'pro' : 'free', banned: false, created_at: new Date(Date.now() - (i + 1) * 864e5 * 3).toISOString(), last_seen_at: new Date(Date.now() - i * 864e5).toISOString() }, P };
+    users[id] = { account: { id, email: `${n}.schule@beispiel.de`, display_name: d, role: 'user', plan: i % 3 === 0 ? 'pro' : 'free', banned: false, show_on_board: true, created_at: new Date(Date.now() - (i + 1) * 864e5 * 3).toISOString(), last_seen_at: new Date(Date.now() - i * 864e5).toISOString() }, P };
   });
   return { users, emails: {}, questions: [] };
 }
@@ -45,7 +45,7 @@ export function makeDemo() {
       let id = d.emails[email.toLowerCase()];
       if (!id) {
         id = uid(); d.emails[email.toLowerCase()] = id;
-        d.users[id] = { account: { id, email, display_name: email.split('@')[0].slice(0, 40), role: 'user', plan: 'free', banned: false, created_at: now(), last_seen_at: now() }, P: DEF() };
+        d.users[id] = { account: { id, email, display_name: email.split('@')[0].slice(0, 40), role: 'user', plan: 'free', banned: false, show_on_board: true, created_at: now(), last_seen_at: now() }, P: DEF() };
         write(d);
       }
       const s = { id, email };
@@ -68,6 +68,23 @@ export function makeDemo() {
       write(d);
     },
     async setName(id, name) { const d = read(); d.users[id].account.display_name = name.slice(0, 40); write(d); },
+    async setShowOnBoard(id, show) { const d = read(); d.users[id].account.show_on_board = !!show; write(d); },
+    // Gleiche Regeln wie die Datenbankfunktion public.leaderboard(): nur Name und Punkte, nie die E-Mail.
+    async leaderboard(sort = 'xp') {
+      const d = read(), me = need(d).account.id;
+      const val = { xp: (p) => p.xp, race: (p) => p.raceBest, chess: (p) => (p.chess && p.chess.w) || 0 }[sort];
+      if (!val) throw new Error('Unbekannte Sortierung');
+      const nm = (a) => {
+        const n = (a.display_name || '').trim();
+        return !n || n.toLowerCase() === a.email.split('@')[0].toLowerCase() || n.includes('@') ? 'Fuchs-' + a.id.replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase() : n.slice(0, 24);
+      };
+      const all = Object.values(d.users).filter((u) => !u.account.banned && u.account.show_on_board !== false)
+        .map((u) => ({ id: u.account.id, name: nm(u.account), xp: u.P.xp, answered: u.P.answered, race_best: u.P.raceBest || 0, chess_wins: (u.P.chess && u.P.chess.w) || 0, score: val(u.P) }))
+        .filter((r) => sort === 'xp' || r.score > 0)
+        .sort((a, b) => b.score - a.score || b.xp - a.xp || b.answered - a.answered || a.name.localeCompare(b.name));
+      return all.map((r, i) => ({ rank: all.findIndex((x) => x.score === r.score) + 1, name: r.name, xp: r.xp, answered: r.answered, race_best: r.race_best, chess_wins: r.chess_wins, is_me: r.id === me, total: all.length }))
+        .filter((r, i) => i < 100 || r.is_me);
+    },
     async touchSeen() { const d = read(), s = cur(); if (s && d.users[s.id]) { d.users[s.id].account.last_seen_at = now(); write(d); } },
     async questions() { return read().questions.filter((q) => q.active); },
     async redeemCode(code) {

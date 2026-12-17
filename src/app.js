@@ -3,6 +3,7 @@ import Chess from './lib/chess.js';
 import boomUrl from './assets/boom.mp3';
 import {DEF,mergeProfile,isEmpty,bestLocal,mergeBest} from './lib/mapping.js';
 import {createBackend} from './lib/backend.js';
+import {evaluate as cevaluate,fmt as cfmt,show as cshow,press as cpress,resultToExpr as cresultToExpr} from './lib/calc.js';
 /* ====================== helpers ====================== */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -255,6 +256,7 @@ function go(name){
   if(name==='pro')applyPro();
   if(name==='admin')Admin.render();
   if(name==='ranks')renderRanks();
+  if(name==='board')Board.open();
   if(name==='lab')Lab.render();
   if(name==='learn'&&!T.active){buildHome()}
 }
@@ -1277,6 +1279,195 @@ function askConfirm(title,text,okLabel='Ja, ausführen',danger=false){
   });
 }
 
+/* ====================== Taschenrechner ====================== */
+// Der Rechenkern steht in src/lib/calc.js (ohne eval, getestet). Hier nur die Bedienung.
+const Calc=(()=>{
+  const root=$('#calc'),btn=$('#calcBtn'),exprEl=$('#calcExpr'),resEl=$('#calcRes'),r2=$('#calcR2'),
+    histEl=$('#calcHist'),histBtn=$('#calcHistBtn'),pad=$('.calc-pad',root);
+  let expr='',fresh=false,hist=[],lastVal=null,isOpen=false;
+  const KEYMAP={'+':'+','-':'-','*':'*','x':'*','X':'*','×':'*','/':'/',':':'/','÷':'/','(':'(',')':')','%':'%',',':'.','.':'.'};
+
+  function paint(){
+    exprEl.textContent=cshow(expr)||'\u00a0';
+    let txt='0',err=false;
+    if(expr){
+      let r=cevaluate(expr);
+      if(!r.ok&&r.incomplete){const cut=expr.replace(/[+\-*/^√(]+$/,'');r=cut?cevaluate(cut):r}
+      if(r.ok){txt=cfmt(r.value,r2.checked);lastVal=r.value}
+      else if(r.error){txt=r.error;err=true;lastVal=null}
+      else{txt=resEl.dataset.keep||'0'}
+    }else lastVal=null;
+    if(!err)resEl.dataset.keep=txt;
+    resEl.textContent=txt;resEl.classList.toggle('err',err);resEl.classList.toggle('long',txt.length>11&&!err);resEl.classList.toggle('xl',txt.length>16&&!err);
+    exprEl.scrollLeft=exprEl.scrollWidth;
+  }
+  function renderHist(){
+    histEl.textContent='';
+    if(!hist.length){histEl.append(el('p','calc-none','Noch keine Rechnung.'));return}
+    hist.forEach(h=>{
+      const b=el('button','calc-h-item');b.type='button';
+      b.append(el('span','e',h.e),el('b','',h.r));
+      b.addEventListener('click',()=>{expr=h.v;fresh=true;paint()});
+      histEl.append(b);
+    });
+  }
+  function equals(){
+    const r=cevaluate(expr);
+    if(!r.ok){if(r.error){root.classList.remove('shake');void root.offsetWidth;root.classList.add('shake')}return}
+    if(!/[+\-*/%^√(]/.test(expr.replace(/^-/,''))&&!expr.includes('(')){fresh=true;paint();return} // nur eine Zahl: nichts zu tun
+    hist.unshift({e:cshow(expr),r:cfmt(r.value,r2.checked),v:cresultToExpr(r.value,r2.checked)});hist=hist.slice(0,8);
+    expr=cresultToExpr(r.value,r2.checked);fresh=true;paint();renderHist();
+  }
+  function key(k){
+    if(k==='=')return equals();
+    if(fresh&&(/^\d$/.test(k)||k==='.'||k==='('||k==='sqrt'))expr='';
+    fresh=false;
+    expr=cpress(expr,k);paint();
+  }
+  function open(){
+    if(isOpen)return;isOpen=true;root.hidden=false;btn.setAttribute('aria-expanded','true');
+    requestAnimationFrame(()=>root.classList.add('open'));
+    paint();renderHist();root.focus({preventScroll:true});
+  }
+  function close(back=true){
+    if(!isOpen)return;isOpen=false;root.classList.remove('open');btn.setAttribute('aria-expanded','false');
+    const done=()=>{if(!isOpen)root.hidden=true};
+    if(reduce)done();else setTimeout(done,220);
+    if(back&&userId)btn.focus({preventScroll:true});
+  }
+  const toggle=()=>isOpen?close():open();
+
+  btn.addEventListener('click',toggle);
+  $('#calcX').addEventListener('click',()=>close());
+  pad.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)key(b.dataset.k)});
+  r2.addEventListener('change',()=>{if(fresh&&lastVal!=null){expr=cresultToExpr(lastVal,r2.checked)}paint()});
+  histBtn.addEventListener('click',()=>{const on=histEl.hidden;histEl.hidden=!on;histBtn.setAttribute('aria-expanded',on);if(on)renderHist()});
+  $('#calcCopy').addEventListener('click',async()=>{
+    if(lastVal==null){toast('Noch kein Ergebnis zum Kopieren')||0;return}
+    const text=cfmt(lastVal,r2.checked).replace(/\./g,'');
+    try{await navigator.clipboard.writeText(text);toast('Ergebnis kopiert: '+text,'ok')}
+    catch(e){try{const t=el('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();document.execCommand('copy');t.remove();toast('Ergebnis kopiert: '+text,'ok')}catch(e2){toast('Kopieren hat nicht geklappt.','bad')}}
+  });
+  // Tastatur: nur solange der Rechner offen ist und man nicht gerade in ein anderes Feld tippt.
+  document.addEventListener('keydown',e=>{
+    if(!isOpen||e.ctrlKey||e.metaKey||e.altKey)return;
+    const t=e.target,inRoot=root.contains(t);
+    const covered=!$('#dlg').hidden||$('#chat').getAttribute('aria-hidden')==='false'; // Dialog oder Chat liegen darüber
+    if(e.key==='Escape'){if(covered)return;e.preventDefault();close();return}
+    if(covered)return;
+    if(!inRoot&&t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+    if(inRoot&&t.tagName==='INPUT')return;
+    // Tippt man, soll nicht der zuletzt angeklickte Knopf bei Enter noch einmal auslösen: Fokus auf das Fenster selbst.
+    const typed=()=>{if(inRoot&&t.tagName==='BUTTON')root.focus({preventScroll:true})};
+    if(/^\d$/.test(e.key)){e.preventDefault();typed();key(e.key);return}
+    if(e.key in KEYMAP){e.preventDefault();typed();key(KEYMAP[e.key]);return}
+    if(e.key==='Enter'||e.key==='='){
+      if(inRoot&&t.tagName==='BUTTON'&&e.key==='Enter')return; // Enter auf einem fokussierten Knopf löst diesen Knopf aus
+      e.preventDefault();typed();key('=');return;
+    }
+    if(e.key==='Backspace'){e.preventDefault();typed();key('back');return}
+    if(e.key==='Delete'||e.key==='c'||e.key==='C'){e.preventDefault();typed();key('clear');return}
+  });
+  return{open,close,toggle,get isOpen(){return isOpen}};
+})();
+
+/* ====================== Bestenliste ====================== */
+const Board=(()=>{
+  const SORTS={xp:{label:'XP',unit:'XP',val:r=>r.xp},race:{label:'Rennspiel',unit:'Punkte',val:r=>r.race_best},chess:{label:'Schach',unit:'Siege',val:r=>r.chess_wins}};
+  let sort='xp',rows=[],seq=0,pollT=null,celebrated=false;
+  const list=()=>$('#bdList');
+  const rankTitle=x=>LV_TITLES[Math.min(levelOf(x)-1,LV_TITLES.length-1)];
+  const initial=n=>(String(n||'?').replace(/^Fuchs-/,'F').trim().charAt(0)||'?').toUpperCase();
+  const visible=()=>!acct||acct.show_on_board!==false;
+
+  function paintTabs(){$$('#bdTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.sort===sort))}
+  function paintVis(){
+    const on=visible(),b=$('#bdVis');
+    b.setAttribute('aria-pressed',on);b.textContent=on?'In der Bestenliste anzeigen: an':'In der Bestenliste anzeigen: aus';
+    $('#bdVisTxt').textContent=on
+      ?'Andere sehen in der Liste deinen Anzeigenamen und deine Punkte. Wenn du keinen Namen gewählt hast, erscheint ein Fuchs-Name wie „Fuchs-7K2A“.'
+      :'Du bist ausgeblendet: Niemand sieht dich in der Bestenliste. Du kannst die Liste trotzdem ansehen.';
+  }
+  function status(text,kind){
+    const e=$('#bdEmpty');e.hidden=!text;e.textContent=text||'';e.dataset.kind=kind||'';
+  }
+  function loading(){
+    status('');const l=list();l.textContent='';$('#bdTop').hidden=true;
+    for(let i=0;i<5;i++){const li=el('li','bd-row sk');li.append(el('span','bd-rk'),el('span','bd-av'),el('span','bd-who'),el('span','bd-sc'));l.append(li)}
+    $('#bdCount').textContent='Lade ...';$('#bdMe').textContent='';
+  }
+  function podium(top){
+    const box=$('#bdPodium'),card=$('#bdTop');box.textContent='';
+    if(!top.length){card.hidden=true;return}
+    card.hidden=false;
+    const order=top.length>=3?[1,0,2]:top.length===2?[1,0]:[0];
+    order.forEach(i=>{
+      const r=top[i],place=i+1,s=SORTS[sort];
+      const p=el('div','pod p'+place);
+      if(r.is_me)p.classList.add('me');
+      if(place===1){const c=el('div','crown');c.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5L3 8z"/></svg>';p.append(c)}
+      const av=el('div','pod-av',initial(r.name));
+      const nm=el('b','pod-nm',r.name);
+      const sc=el('span','pod-sc');const n=el('i','',''),u=el('small','',' '+s.unit);sc.append(n,u);
+      const pil=el('div','pil');pil.append(el('span','pl',String(place)));
+      p.append(av,nm,sc,pil);box.append(p);
+      countUp(n,s.val(r),1000);
+    });
+  }
+  function rowsView(){
+    const s=SORTS[sort],l=list();l.textContent='';
+    const max=Math.max(1,...rows.map(s.val));
+    rows.forEach((r,i)=>{
+      const li=el('li','bd-row');if(r.is_me)li.classList.add('me');li.style.setProperty('--i',Math.min(i,12));
+      const rk=el('span','bd-rk'+(r.rank<=3?' top t'+r.rank:''),String(r.rank));
+      const av=el('span','bd-av',initial(r.name));
+      const who=el('span','bd-who');const nm=el('b','',r.name);if(r.is_me)nm.append(el('em','bd-you','Du'));
+      who.append(nm,el('small','',`${rankTitle(r.xp)} · ${r.answered.toLocaleString('de-DE')} Aufgaben`+(sort!=='xp'?` · ${r.xp.toLocaleString('de-DE')} XP`:'')));
+      const sc=el('span','bd-sc');sc.append(el('b','',s.val(r).toLocaleString('de-DE')),el('small','',s.unit));
+      const bar=el('span','bd-bar');const f=el('i');f.style.setProperty('--w',(s.val(r)/max*100).toFixed(1)+'%');bar.append(f);
+      li.append(rk,av,who,sc,bar);l.append(li);
+    });
+  }
+  function paint(){
+    paintTabs();paintVis();
+    const total=rows.length?rows[0].total:0,me=rows.find(r=>r.is_me);
+    $('#bdCount').textContent=total?`${total.toLocaleString('de-DE')} ${total===1?'Lernende(r)':'Lernende'} in dieser Wertung`:'';
+    $('#bdMe').textContent=me?`Du bist Platz ${me.rank} von ${total}`:(!visible()?'Du bist ausgeblendet':(sort==='xp'?'':'Du hast hier noch keinen Eintrag'));
+    $('#bdMe').classList.toggle('on',!!me);
+    if(!rows.length){list().textContent='';podium([]);status(sort==='xp'?'Noch niemand in der Liste. Beantworte eine Aufgabe, dann bist du dabei.':'In dieser Wertung hat noch niemand einen Eintrag. Sei der Erste!','empty');return}
+    status('');podium(rows.slice(0,3));rowsView();reveal();
+    if(me&&me.rank===1&&sort==='xp'&&me.xp>0&&!celebrated){celebrated=true;celebrate(3200,'Du führst die Bestenliste an!')}
+  }
+  async function load(){
+    if(!B||!userId)return;
+    const my=++seq;loading();setAnim('think',1600);
+    try{
+      if(dirty)await wait(flush(),4000); // erst den eigenen Stand speichern, damit er in der Liste stimmt
+      const data=await B.leaderboard(sort);
+      if(my!==seq)return;
+      rows=(data||[]).map(r=>({rank:+r.rank,name:String(r.name||''),xp:+r.xp||0,answered:+r.answered||0,race_best:+r.race_best||0,chess_wins:+r.chess_wins||0,is_me:!!r.is_me,total:+r.total||0}));
+      paint();
+    }catch(e){
+      if(my!==seq)return;
+      rows=[];$('#bdTop').hidden=true;list().textContent='';$('#bdCount').textContent='';$('#bdMe').textContent='';
+      status('Die Bestenliste konnte nicht geladen werden. Prüfe deine Verbindung und tippe auf „Aktualisieren“.','err');setAnim('sad',1800);
+    }
+  }
+  function open(){
+    paintTabs();paintVis();load();
+    clearInterval(pollT);pollT=setInterval(()=>{if(navName==='board'&&!document.hidden)load()},60000);
+  }
+  $('#bdTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-sort]');if(!b||b.dataset.sort===sort)return;sort=b.dataset.sort;paintTabs();load()});
+  $('#bdRefresh').addEventListener('click',load);
+  $('#bdVis').addEventListener('click',async()=>{
+    if(!userId||!acct)return;const next=!visible();
+    try{await B.setShowOnBoard(userId,next);acct.show_on_board=next;try{localStorage.setItem(acctKey(userId),JSON.stringify(acct))}catch(e){}toast(next?'Du erscheinst jetzt in der Bestenliste.':'Du bist jetzt ausgeblendet.','ok');load()}
+    catch(e){toast('Das konnte nicht gespeichert werden.','bad')}
+  });
+  $('#bdName').addEventListener('click',()=>{go('pro');setTimeout(()=>{const n=$('#accName');if(n){n.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});n.focus({preventScroll:true})}},60)});
+  return{open,stop(){clearInterval(pollT);seq++;celebrated=false;rows=[]}};
+})();
+
 /* ====================== Admin-Bereich ====================== */
 const Admin=(()=>{
   const root=()=>$('#adminRoot');let tab='stats',search='',users=[],qs=[],editing=null,searchT=null;
@@ -1399,7 +1590,7 @@ const Auth=(()=>{
   }
   function setErr(t,ok){const e=$('#gateErr');e.hidden=!t;e.textContent=t||'';e.classList.toggle('msg-ok',!!ok&&!!t)}
   function show(s,msg){
-    step=s;gate.dataset.step=s;lock(true);setErr(msg||'');
+    step=s;gate.dataset.step=s;lock(true);setErr(msg||'');Calc.close(false);Board.stop();
     $$('[data-gs]').forEach(n=>n.hidden=n.dataset.gs.split(' ').indexOf(s)<0);
     const f={email:'#gateMail',code:'#gateCode'}[s];if(f)setTimeout(()=>{const i=$(f);if(i&&!gate.hidden)i.focus()},80);
     setAnim(s==='load'?'think':s==='banned'?'sad':'wave');

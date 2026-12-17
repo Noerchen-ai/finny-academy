@@ -69,6 +69,9 @@
     <div class="tools">
       <span class="sync" id="sync" data-s="off" hidden role="status" aria-live="polite"><i></i><span id="syncT"></span></span>
       <button class="acct" id="acct" type="button" aria-label="Konto und Pro-Version"><span class="av" id="acctInit" aria-hidden="true">F</span><span id="acctName">Gast</span><span class="badge-pro" id="acctPro" hidden>PRO</span></button>
+      <button class="btn icon" id="calcBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="calc" aria-label="Taschenrechner öffnen" title="Taschenrechner">
+        <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.500"/><rect x="8" y="6" width="8" height="3.500" rx=".8"/><path d="M8.500 13h.01M12 13h.01M15.500 13h.01M8.500 17h.01M12 17h.01M15.500 17h.01"/></svg>
+      </button>
       <button class="btn icon theme-toggle" type="button" aria-pressed="false" aria-label="Dunkles Design einschalten" title="Hell/Dunkel">
         <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
         <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.700 17.700l1.400 1.400M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
@@ -89,6 +92,7 @@
     <button type="button" data-nav="race"><svg viewBox="0 0 24 24"><path d="M5 16l1.5-5a2 2 0 0 1 1.9-1.4h7.2A2 2 0 0 1 17.5 11L19 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7" cy="18" r=".6"/><circle cx="17" cy="18" r=".6"/></svg>Rennspiel</button>
     <button type="button" data-nav="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Lernstand</button>
     <button type="button" data-nav="ranks"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.4 9.3l6-.7z"/></svg>Ränge</button>
+    <button type="button" data-nav="board"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></svg>Bestenliste</button>
     <button type="button" data-nav="pro" class="pro-tab"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.500 7L21 8l-2 11H5L3 8z"/></svg>Pro</button>
     <button type="button" data-nav="admin" id="navAdmin" class="admin-tab" hidden><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.500-3.200 8-8 9-4.800-1-8-4.500-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Admin</button>
   </nav>
@@ -372,6 +376,33 @@
       </div>
     </section>
 
+    <!-- BESTENLISTE -->
+    <section data-view="board" class="main" hidden aria-labelledby="bdH">
+      <div class="card">
+        <div class="view-h"><div><span class="eyebrow">Bestenliste</span><h1 id="bdH">Wer ist der schlauste Fuchs?</h1><p>Alle Lernenden mit ihrem besten Stand. Gezeigt werden nur der Anzeigename und die Punkte, nie die E-Mail-Adresse.</p></div>
+          <button class="btn" id="bdRefresh" type="button" aria-label="Bestenliste aktualisieren"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.400-5.700M20 4v5h-5"/></svg><span>Aktualisieren</span></button></div>
+        <div class="tabs mt" role="tablist" aria-label="Wertung" id="bdTabs">
+          <button type="button" role="tab" aria-selected="true" data-sort="xp">Erfahrung (XP)</button>
+          <button type="button" role="tab" aria-selected="false" data-sort="race">Rennspiel</button>
+          <button type="button" role="tab" aria-selected="false" data-sort="chess">Schach</button>
+        </div>
+      </div>
+      <div class="card bd-podium-card" id="bdTop" hidden><div class="podium" id="bdPodium" aria-label="Die ersten drei"></div></div>
+      <div class="card">
+        <div class="bd-meta"><span id="bdCount" class="muted"></span><span id="bdMe" class="bd-me"></span></div>
+        <ol class="bd-list" id="bdList" aria-label="Rangliste"></ol>
+        <p class="bd-empty" id="bdEmpty" hidden></p>
+      </div>
+      <div class="card">
+        <h2 style="font-size:22px;margin-bottom:6px">Meine Sichtbarkeit</h2>
+        <p class="muted" id="bdVisTxt" style="margin-bottom:12px">Andere sehen in der Liste deinen Anzeigenamen und deine Punkte. Wenn du keinen Namen gewählt hast, erscheint ein Fuchs-Name wie „Fuchs-7K2A“.</p>
+        <div class="row">
+          <button class="btn" id="bdVis" type="button" aria-pressed="true">In der Bestenliste anzeigen</button>
+          <button class="btn" id="bdName" type="button">Anzeigename ändern</button>
+        </div>
+      </div>
+    </section>
+
     <!-- PRO -->
     <section data-view="pro" class="main" hidden aria-labelledby="proH">
       <div class="price">
@@ -444,6 +475,7 @@
           <label for="accName">Anzeigename</label>
           <div class="row"><input class="gin" id="accName" type="text" maxlength="40" autocomplete="nickname"><button class="btn" type="submit">Speichern</button></div>
         </form>
+        <p class="muted" style="margin-top:8px">Dein Anzeigename ist in der Bestenliste für alle Angemeldeten sichtbar. Wähle ihn so, wie du dich dort zeigen möchtest, oder blende dich auf der Seite „Bestenliste“ aus.</p>
         <p class="muted" style="margin-top:10px">Dein Fortschritt wird bei jeder Änderung automatisch gespeichert und ist auf jedem Gerät da, auf dem du dich anmeldest.</p>
         <div class="row mt"><button class="btn" id="logoutBtn" type="button">Abmelden</button><button class="btn danger" id="delBtn" type="button">Konto löschen</button></div>
       </div>
@@ -540,6 +572,44 @@
   </form>
 </aside>
 <canvas id="confetti" aria-hidden="true"></canvas>
+  <!-- ===== Taschenrechner ===== -->
+  <aside class="calc" id="calc" hidden tabindex="-1" role="dialog" aria-label="Taschenrechner" aria-modal="false">
+    <div class="calc-h"><b>Taschenrechner</b>
+      <button class="calc-x" id="calcX" type="button" aria-label="Taschenrechner schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="calc-screen" aria-live="polite" aria-atomic="true">
+      <div class="calc-expr" id="calcExpr"></div>
+      <div class="calc-res" id="calcRes">0</div>
+    </div>
+    <div class="calc-opts">
+      <label class="calc-chk"><input type="checkbox" id="calcR2"><span>2 Nachkommastellen</span></label>
+      <span class="calc-sp"></span>
+      <button class="calc-mini" id="calcCopy" type="button">Kopieren</button>
+      <button class="calc-mini" id="calcHistBtn" type="button" aria-expanded="false" aria-controls="calcHist">Verlauf</button>
+    </div>
+    <div class="calc-hist" id="calcHist" hidden></div>
+    <div class="calc-pad" role="group" aria-label="Tasten">
+      <button type="button" data-k="clear" class="fn" aria-label="Alles löschen">AC</button>
+      <button type="button" data-k="back" class="fn" aria-label="Letztes Zeichen löschen">⌫</button>
+      <button type="button" data-k="%" class="fn" aria-label="Prozent">%</button>
+      <button type="button" data-k="/" class="op" aria-label="geteilt">÷</button>
+      <button type="button" data-k="(" class="fn" aria-label="Klammer auf">(</button>
+      <button type="button" data-k=")" class="fn" aria-label="Klammer zu">)</button>
+      <button type="button" data-k="sq" class="fn" aria-label="Quadrat">x²</button>
+      <button type="button" data-k="sqrt" class="fn" aria-label="Wurzel">√</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="*" class="op" aria-label="mal">×</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="-" class="op" aria-label="minus">−</button>
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="+" class="op" aria-label="plus">+</button>
+      <button type="button" data-k="neg" class="fn" aria-label="Vorzeichen wechseln">±</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="." aria-label="Komma">,</button>
+      <button type="button" data-k="=" class="eq" aria-label="Ergebnis">=</button>
+    </div>
+  </aside>
+
 <div id="flash" aria-hidden="true"></div>
 <script type="module" src="/src/main.js"></script>
 </body>

@@ -49,7 +49,7 @@ function makeSupabase() {
     async signOut() { await sb.auth.signOut(); },
     async load(uid) {
       const [pr, pg, st] = await Promise.all([
-        sb.from('profiles').select('id,email,display_name,role,plan,banned,created_at').eq('id', uid).maybeSingle(),
+        sb.from('profiles').select('*').eq('id', uid).maybeSingle(), // alle Spalten: so läuft die Seite auch, bevor eine neue Spalte ankommt
         sb.from('progress').select('*').eq('user_id', uid).maybeSingle(),
         sb.from('settings').select('*').eq('user_id', uid).maybeSingle(),
       ]);
@@ -71,6 +71,11 @@ function makeSupabase() {
       const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', uid);
       if (error) throw error;
     },
+    async setShowOnBoard(uid, show) {
+      const { error } = await sb.from('profiles').update({ show_on_board: !!show }).eq('id', uid);
+      if (error) throw error;
+    },
+    leaderboard: (sort = 'xp') => rpc('leaderboard', { p_sort: sort, p_limit: 100 }),
     async touchSeen() { try { await rpc('touch_seen'); } catch { /* unkritisch */ } },
     async questions() {
       const { data, error } = await sb.from('custom_questions').select('*').eq('active', true).limit(500);

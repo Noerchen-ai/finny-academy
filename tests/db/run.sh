@@ -11,6 +11,6 @@ trap 'psql -q -d postgres -c "drop database if exists $DB with (force)" >/dev/nu
 P="psql -v ON_ERROR_STOP=1 -q -d $DB"
 $P -f tests/db/mock_supabase.sql
 for f in supabase/migrations/*.sql; do $P -f "$f"; done
-$P -f tests/db/rls.sql 2>&1 | tee /tmp/db-test.out
+{ $P -f tests/db/rls.sql 2>&1; $P -f tests/db/leaderboard.sql 2>&1; } | tee /tmp/db-test.out
 if grep -q '^psql:.*FAIL\|ERROR' /tmp/db-test.out; then echo "DB-TESTS FEHLGESCHLAGEN"; exit 1; fi
 echo "DB-Tests bestanden: $(grep -c 'PASS' /tmp/db-test.out) Prüfungen"

@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:db": "bash tests/db/run.sh",
-    "test:e2e": "node tests/e2e/flow.demo.cjs",
+    "test:e2e": "node tests/e2e/flow.demo.cjs && node tests/e2e/calc-board.demo.cjs && node tests/e2e/regress.demo.cjs",
     "test:all": "npm test && npm run build:demo && npm run test:e2e"
   },
   "devDependencies": {
