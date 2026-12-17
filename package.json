@@ -9,7 +9,10 @@
     "build": "vite build",
     "build:demo": "VITE_DEMO=1 vite build --outDir dist-demo",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:db": "bash tests/db/run.sh",
+    "test:e2e": "node tests/e2e/flow.demo.cjs",
+    "test:all": "npm test && npm run build:demo && npm run test:e2e"
   },
   "devDependencies": {
     "vite": "^6.4.6",

@@ -30,7 +30,7 @@ export function makeDemo() {
   const emit = (ev, u) => listeners.forEach((f) => f(ev, u));
   return {
     mode: 'demo',
-    demoHint: 'Demo-Vorschau: Der Code für die Anmeldung steht direkt unter dem Feld. Der Admin-Code in dieser Vorschau lautet „demo“.',
+    demoHint: 'Demo ohne Server. Anmelde-Code steht unter dem Feld, Admin-Code: „demo“.',
     async getSession() { const s = cur(); return s ? { id: s.id, email: s.email } : null; },
     onAuth(cb) { listeners.push(cb); return () => { listeners = listeners.filter((f) => f !== cb); }; },
     async sendCode(email) {

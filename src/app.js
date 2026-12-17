@@ -14,6 +14,28 @@ const f2=QG.f2, eur=QG.eur, pct=QG.pct;
 const nf=(x,d=2)=>Number(x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const wait=(p,ms)=>Promise.race([Promise.resolve(p),new Promise(r=>setTimeout(()=>r(null),ms))]);
 const TOPIC_IDS=Object.keys(QG.TOPICS);
+/* Erscheinen beim Scrollen, Ripple auf Knöpfen, Hochzählen von Zahlen (alles aus bei reduzierter Bewegung) */
+const revealIO=(!reduce&&'IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revealIO.unobserve(e.target)}}),{threshold:.06,rootMargin:'0px 0px -4% 0px'}):null;
+function reveal(){
+  if(!revealIO)return;
+  const sel='.card:not(.hero),.stat,.mode,.qitem,.rk,.akpi,.feat > div';
+  $$('[data-view]:not([hidden]) :is('+sel+')').forEach((n,i)=>{
+    if(n.classList.contains('rv'))return;
+    n.classList.add('rv');n.style.setProperty('--i',Math.min(i%8,7));revealIO.observe(n);
+  });
+  setTimeout(()=>$$('.rv:not(.in)').forEach(n=>{const r=n.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)n.classList.add('in')}),900);
+}
+function countUp(node,to,ms=900){
+  to=Number(to)||0;
+  if(reduce||to===0){node.textContent=to.toLocaleString('de-DE');return}
+  const t0=performance.now();
+  (function step(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);node.textContent=Math.round(to*e).toLocaleString('de-DE');if(p<1)requestAnimationFrame(step)})(t0);
+}
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest&&e.target.closest('.btn');if(!b||reduce||b.disabled)return;
+  const r=b.getBoundingClientRect();b.style.setProperty('--rx',(e.clientX-r.left)+'px');b.style.setProperty('--ry',(e.clientY-r.top)+'px');
+  b.classList.remove('rip');void b.offsetWidth;b.classList.add('rip');setTimeout(()=>b.classList.remove('rip'),700);
+},{passive:true});
 const today=()=>new Date().toISOString().slice(0,10);
 
 /* ====================== Konto, Profil, Speichern ====================== */
@@ -51,7 +73,7 @@ function applyTheme(){
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0B1022':'#2347FF';
 }
 function toast(text,kind=''){
-  const t=el('div','toast '+kind,text);t.setAttribute('role','status');$('#toasts').append(t);
+  const t=el('div','toast '+kind,text);t.setAttribute('role','status');$('#toasts').append(t);if(kind==='bad')setAnim('sad',2200);
   setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),400)},4200);
 }
 
@@ -218,7 +240,7 @@ function addXp(n){
 /* ====================== navigation ====================== */
 let view='home', navName='learn';
 function showView(v){
-  view=v;$$('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);
+  view=v;$$('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);requestAnimationFrame(()=>reveal());
   if(innerWidth<=920){const m=$('#main');const y=m.getBoundingClientRect().top+scrollY-$('#stage').offsetHeight-24;scrollTo({top:Math.max(0,y),behavior:reduce?'auto':'smooth'})}
 }
 function go(name){
@@ -257,7 +279,7 @@ function applyPro(){
   $('#accEmail').textContent=acct?acct.email:'';
   $('#accRole').textContent=adm?'Admin':pro?'Pro':'Free';
   const nm=$('#accName');if(acct&&document.activeElement!==nm)nm.value=acct.display_name||'';
-  $('#acctName').textContent=(acct&&acct.display_name)||'Konto';
+  $('#acctName').textContent=(acct&&acct.display_name)||'Konto';$('#acctInit').textContent=((acct&&(acct.display_name||acct.email))||'F').trim().charAt(0).toUpperCase();
   $('#statProBtn').hidden=pro;applySkin();
   if(Race.ready)Race.paintSw();
 }
@@ -1272,11 +1294,11 @@ const Admin=(()=>{
   async function stats(body){
     body.append(el('p','muted','Lade …'));
     const s=await guard(()=>B.admin.stats());if(!s){body.replaceChildren(el('p','muted','Konnte die Statistik nicht laden.'));return}
-    const grid=el('div','kpis');
-    const k=(l,v,sub)=>{const c=el('div','kpi');c.append(el('span','',l),el('b','',String(v)));if(sub)c.append(el('small','',sub));grid.append(c)};
+    const grid=el('div','akpis');
+    const k=(l,v,sub)=>{const c=el('div','akpi rv');c.style.setProperty('--i',grid.children.length);const b=el('b','','0');c.append(el('span','',l),b);if(sub)c.append(el('small','',sub));grid.append(c);countUp(b,v)};
     const rate=s.answered?Math.round(s.first_try/s.answered*100):0;
     k('Nutzer',s.users,`${s.new_7d} neu in 7 Tagen`);k('Aktiv (7 Tage)',s.active_7d);k('Pro und Admin',s.pro,`${s.admins} Admin${s.admins===1?'':'s'}`);
-    k('Gesperrt',s.banned);k('Beantwortete Aufgaben',s.answered);k('Erstversuch-Quote',rate+'%');k('XP gesamt',s.xp_total);k('Eigene Aufgaben',s.questions);
+    k('Gesperrt',s.banned);k('Beantwortete Aufgaben',s.answered);k('Erstversuch-Quote',rate,'in Prozent');k('XP gesamt',s.xp_total);k('Eigene Aufgaben',s.questions);
     const card=el('div','card');card.append(el('h3','','Trefferquote je Thema (alle Nutzer)'));
     const list=el('div','tbars');
     Object.keys(QG.TOPICS).forEach(t=>{
@@ -1284,7 +1306,7 @@ const Admin=(()=>{
       const row=el('div','tbar');row.append(el('span','',QG.TOPICS[t].name));
       const bar=el('div','bar'),fi=el('i');fi.style.width=p+'%';bar.append(fi);row.append(bar,el('b','',v.n?`${p}% · ${v.n}`:'–'));list.append(row);
     });
-    card.append(list);body.replaceChildren(grid,card);
+    card.append(list);body.replaceChildren(grid,card);reveal();
   }
   async function usersTab(body){
     const head=el('div','row');
@@ -1425,6 +1447,8 @@ const Auth=(()=>{
   async function adoptLocal(uid,remoteP){
     const flag='finny-adopted-'+uid;
     try{if(localStorage.getItem(flag))return remoteP}catch(e){}
+    // Der alte lokale Fortschritt gehört dem ersten Konto, das ihn übernimmt (nicht jedem, der sich später am selben Gerät anmeldet).
+    try{const c=localStorage.getItem('finny-legacy-claimed');if(c&&c!==uid){localStorage.setItem(flag,'1');return remoteP}}catch(e){}
     const best=bestLocal(localProfiles());
     if(!best){try{localStorage.setItem(flag,'1')}catch(e){}return remoteP}
     const lp=best.profile;let out=remoteP;
@@ -1434,7 +1458,7 @@ const Auth=(()=>{
       const yes=await askConfirm('Fortschritt von diesem Gerät übernehmen?',`Auf diesem Gerät liegt noch Fortschritt von „${best.name}“ (${lp.xp} XP, ${lp.answered} Aufgaben). Dein Konto hat bereits ${remoteP.xp} XP. Beim Zusammenführen bleibt von beiden jeweils das Beste erhalten.`,'Zusammenführen');
       if(yes)out=mergeBest(remoteP,lp);
     }
-    try{localStorage.setItem(flag,'1')}catch(e){}
+    try{localStorage.setItem(flag,'1');localStorage.setItem('finny-legacy-claimed',uid)}catch(e){}
     return out;
   }
   async function enter(user,fresh){
