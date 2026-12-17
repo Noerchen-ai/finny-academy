@@ -1,0 +1,30 @@
+name: Supabase (Datenbank und Edge Function)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Projekt verknüpfen
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Migrationen anwenden
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+      - name: Edge Function veröffentlichen
+        run: supabase functions deploy redeem-code --project-ref "$PROJECT_REF"
+      # Der Admin-Code (ADMIN_CODE) wird NICHT hier gesetzt, sondern einmalig im Supabase-Dashboard
+      # (Edge Functions > Secrets) oder per `supabase secrets set`. So taucht er in keinem Log auf.

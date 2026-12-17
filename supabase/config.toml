@@ -1,0 +1,30 @@
+# Supabase-Projektkonfiguration (für die CLI: supabase db push / functions deploy).
+# Die project_id wird beim Verknüpfen (supabase link) gesetzt, hier steht nichts Geheimes.
+project_id = "finny-academy"
+
+[api]
+enabled = true
+
+[db]
+
+[auth]
+enabled = true
+# Wird in den Supabase-Einstellungen (Authentication > URL Configuration) auf die echte Pages-Adresse gesetzt.
+site_url = "https://noerchen-ai.github.io/finny-academy/"
+additional_redirect_urls = ["http://localhost:5173/"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+# Anmeldung per 6-stelligem Code (OTP). Länge und Gültigkeit:
+otp_length = 6
+otp_expiry = 900
+# Max. Mails pro Adresse und Zeitraum
+max_frequency = "60s"
+
+[functions.redeem-code]
+# Die Funktion prüft das Anmelde-Token selbst (und braucht den Aufrufer-Status für die Fehlermeldung).
+verify_jwt = false
