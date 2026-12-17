@@ -403,3 +403,64 @@ table.adm select,.fld select{padding:8px 10px;border-radius:10px;border:1.5px so
   .bd-row:hover{transform:none}
 }
 .chat-open .calc{visibility:hidden;opacity:0;pointer-events:none}
+
+/* ================= Coins, Shop, Ränge mit Perks ================= */
+.coin-chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:5px 11px 5px 7px;background:rgba(255,255,255,.14);color:#fff;font:800 14px var(--f-display);cursor:pointer;transition:transform .2s var(--spring),background .2s}
+.coin-chip:hover{background:rgba(255,255,255,.24);transform:translateY(-1px)}
+.coin-chip svg{width:20px;height:20px;fill:#FFC933;stroke:#B97A00;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.coin-chip svg path{stroke:#8A5A00}
+.coin-chip span{font-variant-numeric:tabular-nums}
+.hud{flex-wrap:wrap}
+.stage[data-aura="1"]{box-shadow:0 0 0 2px rgba(255,201,51,.75),0 0 46px 6px rgba(255,201,51,.45),var(--shadow-lg)}
+.stage[data-aura="1"] .foxwrap::before{content:"";position:absolute;inset:6% 6% 0;border-radius:50%;background:radial-gradient(circle,rgba(255,226,122,.5),transparent 68%);filter:blur(6px);animation:auraPulse 3.2s ease-in-out infinite;pointer-events:none;z-index:-1}
+@keyframes auraPulse{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+.opt.joker-out{opacity:.35;text-decoration:line-through}
+#jokerBtn:not(:disabled){background:color-mix(in srgb,var(--sun) 28%,var(--surface));box-shadow:inset 0 0 0 2px var(--sun)}
+
+/* Shop */
+.shop-hero .view-h{margin-bottom:6px}
+.wallet{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;padding:16px 18px;border-radius:22px;background:linear-gradient(135deg,color-mix(in srgb,var(--sun) 24%,var(--surface)),color-mix(in srgb,var(--fox) 14%,var(--surface)));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--sun) 55%,transparent)}
+.wallet-coin svg{width:44px;height:44px;fill:url(#gGold);stroke:#B97A00;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 4px 6px rgba(185,122,0,.35));animation:coinSpin 5s ease-in-out infinite}
+.wallet-coin svg path{stroke:#8A5A00;fill:none;stroke-width:1.8}
+@keyframes coinSpin{0%,100%{transform:rotateY(0)}50%{transform:rotateY(180deg)}}
+.wallet-txt{display:flex;align-items:baseline;gap:8px}
+.wallet-txt b{font:800 38px var(--f-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.wallet-txt span{font-weight:700;color:var(--muted)}
+.wallet-info{display:flex;flex-direction:column;gap:2px;margin-left:auto;text-align:right;font-size:13.5px;color:var(--muted)}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.skin{display:flex;flex-direction:column;border-radius:22px;background:var(--surface-2);overflow:hidden;box-shadow:inset 0 0 0 1.5px transparent;animation:bdSlide .5s var(--ease) both;animation-delay:calc(var(--i,0)*40ms);transition:transform .3s var(--spring),box-shadow .25s}
+.skin:hover{transform:translateY(-4px)}
+.skin.tried{box-shadow:inset 0 0 0 3px var(--violet)}
+.skin.worn{box-shadow:inset 0 0 0 3px var(--mint)}
+.skin.locked{opacity:.78}
+.sk-th{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--cobalt) 22%,var(--surface)),color-mix(in srgb,var(--violet) 10%,var(--surface)))}
+.sk-thumb{width:82%;height:88%;overflow:visible;filter:drop-shadow(0 8px 10px rgba(10,18,48,.25))}
+.skin.locked .sk-thumb{filter:grayscale(.65) drop-shadow(0 8px 10px rgba(10,18,48,.2))}
+.sk-pro{position:absolute;right:10px;top:10px;padding:2px 9px;border-radius:99px;background:linear-gradient(135deg,var(--fox),var(--fox-deep));color:#fff;font:800 11px var(--f-mono);letter-spacing:.04em}
+.sk-body{display:flex;flex-direction:column;gap:3px;padding:14px 16px 16px;flex:1}
+.sk-body b{font:800 18px var(--f-display);letter-spacing:-.02em}
+.sk-slot{font:600 11px var(--f-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--cobalt)}
+:root[data-theme="dark"] .sk-slot{color:#9DB0FF}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .sk-slot{color:#9DB0FF}}
+.sk-desc{font-size:13.5px;color:var(--muted);flex:1;margin-top:2px}
+.sk-price{display:flex;align-items:center;gap:6px;margin-top:8px}
+.sk-price svg{width:20px;height:20px;fill:#FFC933;stroke:#B97A00;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sk-price svg path{stroke:#8A5A00;fill:none}
+.sk-price b{font:800 18px var(--f-display);font-variant-numeric:tabular-nums}
+.sk-state{font-weight:800;color:var(--ok)}
+.sk-note{font-size:12.5px;font-weight:700;color:var(--muted)}
+.sk-note.coins{color:var(--fox-deep)}.sk-note.rank,.sk-note.pro{color:var(--bad)}
+.sk-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn.sm{padding:8px 14px;font-size:13.5px;border-radius:12px}
+
+/* Ränge mit Perks */
+.rk-active{margin-top:14px;padding:14px 16px;border-radius:18px;background:var(--surface)}
+.rk-active b{font:800 15px var(--f-display)}
+.rk-active ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px}
+.rk-perk,.rk-skins{display:block;font-size:13.5px;margin-top:4px}
+.rk-perk i{font:700 11px var(--f-mono);font-style:normal;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--mint) 24%,var(--surface));color:var(--ink);margin-right:4px}
+.rk.locked .rk-perk{opacity:.8}
+.rk-skins{color:var(--muted)}
+.toast.rank{background:linear-gradient(135deg,var(--violet),var(--cobalt));color:#fff;font-weight:700;box-shadow:0 14px 40px -10px rgba(112,72,232,.7)}
+@media (max-width:520px){.shop-grid{grid-template-columns:1fr 1fr;gap:10px}.sk-body{padding:10px 12px 12px}.sk-body b{font-size:15.5px}.sk-desc{font-size:12.5px}.sk-row .btn.sm{flex:1;padding:8px 4px;white-space:nowrap;font-size:14px}.wallet-info{margin-left:0;text-align:left}.wallet-txt b{font-size:32px}}
+@media (prefers-reduced-motion:reduce){.skin,.wallet-coin svg,.stage[data-aura="1"] .foxwrap::before{animation:none!important}.skin:hover{transform:none}}

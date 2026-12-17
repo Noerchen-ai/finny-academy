@@ -1,12 +1,13 @@
 // Zuordnung zwischen dem App-Profil P (so arbeitet die App) und den Datenbank-Zeilen (progress + settings).
 // Reine Funktionen, daher ohne Browser testbar (tests/mapping.test.mjs).
 
+import { cleanOutfit, EMPTY_EQUIP, SKIN_BY_ID } from './progress.js';
+
 export const DEF = () => ({
-  v: 7, xp: 0, answered: 0, first: 0, topics: {}, hist: [], sound: true, skin: 'none', car: 0, theme: 'auto',
+  v: 8, xp: 0, answered: 0, first: 0, topics: {}, hist: [], sound: true, owned: [], equip: EMPTY_EQUIP(), car: 0, theme: 'auto',
   raceBest: 0, chess: { w: 0, l: 0, d: 0 }, ai: { day: '', n: 0 }, exams: [], updated: 0,
 });
 
-const SKINS = ['none', 'cap', 'glasses', 'crown'];
 const THEMES = ['auto', 'light', 'dark'];
 const int = (v, lo = 0, hi = 1e7) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -25,7 +26,8 @@ export function mergeProfile(raw) {
   if (isObj(raw.chess)) d.chess = { w: int(raw.chess.w), l: int(raw.chess.l), d: int(raw.chess.d) };
   if (isObj(raw.ai)) d.ai = { day: typeof raw.ai.day === 'string' ? raw.ai.day.slice(0, 10) : '', n: int(raw.ai.n) };
   if (typeof raw.sound === 'boolean') d.sound = raw.sound;
-  if (SKINS.includes(raw.skin)) d.skin = raw.skin;
+  const o = cleanOutfit(raw.owned, raw.equip);
+  d.owned = o.owned; d.equip = o.equip;
   if (THEMES.includes(raw.theme)) d.theme = raw.theme;
   d.car = int(raw.car, 0, 4);
   d.updated = Number(raw.updated) || 0;
@@ -41,11 +43,17 @@ export function toRows(P) {
       topics: P.topics || {}, hist: (P.hist || []).slice(-200), exams: (P.exams || []).slice(-50),
     },
     settings: {
-      sound: !!P.sound, skin: SKINS.includes(P.skin) ? P.skin : 'none', car: int(P.car, 0, 4),
+      sound: !!P.sound, car: int(P.car, 0, 4),
       theme: THEMES.includes(P.theme) ? P.theme : 'auto',
       ai_day: P.ai?.day ? P.ai.day : null, ai_count: int(P.ai?.n),
+      ...outfitRows(P),
     },
   };
+}
+
+function outfitRows(P) {
+  const o = cleanOutfit(P.owned, P.equip);
+  return { owned_skins: o.owned, equipped: Object.fromEntries(Object.entries(o.equip).filter(([, v]) => v)) };
 }
 
 /** Zeilen aus der Datenbank -> App-Profil. */
@@ -54,9 +62,22 @@ export function fromRows(progress, settings) {
   return mergeProfile({
     xp: p.xp, answered: p.answered, first: p.first_try, raceBest: p.race_best, chess: p.chess,
     topics: p.topics, hist: p.hist, exams: p.exams,
-    sound: s.sound, skin: s.skin, car: s.car, theme: s.theme, ai: { day: s.ai_day || '', n: s.ai_count },
+    sound: s.sound, car: s.car, theme: s.theme, ai: { day: s.ai_day || '', n: s.ai_count },
+    ...legacyOutfit(s),
     updated: p.updated_at ? Date.parse(p.updated_at) : 0,
   });
+}
+
+// Wer vor dem Shop schon Brille oder Krone aufhatte, behält sie (einmaliges Geschenk beim Laden).
+function legacyOutfit(s) {
+  const owned = Array.isArray(s.owned_skins) ? s.owned_skins.slice() : [];
+  const equip = s.equipped && typeof s.equipped === 'object' ? { ...s.equipped } : {};
+  const old = s.skin;
+  if ((old === 'glasses' || old === 'crown') && !owned.includes(old)) {
+    owned.push(old);
+    if (!equip[SKIN_BY_ID[old].slot]) equip[SKIN_BY_ID[old].slot] = old;
+  }
+  return { owned, equip };
 }
 
 /** Ist ein Profil noch unberührt? */
@@ -80,5 +101,7 @@ export function mergeBest(a, b) {
   r.chess = { w: Math.max(a.chess.w, b.chess.w), l: Math.max(a.chess.l, b.chess.l), d: Math.max(a.chess.d, b.chess.d) };
   r.exams = (hi.exams.length >= lo.exams.length ? hi.exams : lo.exams).slice();
   r.updated = Math.max(a.updated, b.updated);
+  const o = cleanOutfit([...a.owned, ...b.owned], hi.equip);
+  r.owned = o.owned; r.equip = o.equip;
   return r;
 }

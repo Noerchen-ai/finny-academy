@@ -54,7 +54,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await pg.click('[data-nav="stats"]'); await pg.waitForTimeout(300);
   ok(await pg.locator('[data-view="stats"]:not([hidden])').count() === 1, 'Lernstand öffnet');
   await pg.click('[data-nav="ranks"]'); await pg.waitForTimeout(300);
-  ok(await pg.locator('#rkList .rk').count() === 10, 'Ränge: 10 Stufen');
+  ok(await pg.locator('#rkList .rk').count() === 15, 'Ränge: 15 Stufen');
 
   // Chat mit Wissensbuch
   await pg.click('#askBtn'); await pg.waitForTimeout(300);

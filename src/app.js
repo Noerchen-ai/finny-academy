@@ -3,6 +3,7 @@ import Chess from './lib/chess.js';
 import boomUrl from './assets/boom.mp3';
 import {DEF,mergeProfile,isEmpty,bestLocal,mergeBest} from './lib/mapping.js';
 import {createBackend} from './lib/backend.js';
+import {MAX_LEVEL,lvFloor,levelOf,rankOf,firstLevelOf,lastLevelOf,RANKS,perksAt,levelCoins,rankBonus,SKINS,SKIN_BY_ID,SLOTS,balance,canBuy} from './lib/progress.js';
 import {evaluate as cevaluate,fmt as cfmt,show as cshow,press as cpress,resultToExpr as cresultToExpr} from './lib/calc.js';
 /* ====================== helpers ====================== */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -73,9 +74,9 @@ function applyTheme(){
   $$('.theme-toggle').forEach(b=>{b.setAttribute('aria-pressed',dark);b.setAttribute('aria-label',dark?'Helles Design einschalten':'Dunkles Design einschalten')});
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0B1022':'#2347FF';
 }
-function toast(text,kind=''){
+function toast(text,kind='',ms=4200){
   const t=el('div','toast '+kind,text);t.setAttribute('role','status');$('#toasts').append(t);if(kind==='bad')setAnim('sad',2200);
-  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),400)},4200);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),400)},ms);
 }
 
 /* ====================== sound ====================== */
@@ -176,7 +177,13 @@ function boom(){
   const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
   if(!reduce){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),600)}
 }
-function applySkin(){stage.dataset.skin=isPro()?P.skin:'none';$$('#skins button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.skin===(isPro()?P.skin:'none')))}
+// Finnys Outfit: ein Skin pro Platz (Kopf, Gesicht, Hals, Rücken). Beim Anprobieren im Shop liegt der Skin nur vorübergehend auf.
+let preview=null;
+const SLOT_EL={head:'#slotHead',face:'#slotFace',neck:'#slotNeck',back:'#slotBack'};
+function applyOutfit(){
+  const e={...P.equip};if(preview&&SKIN_BY_ID[preview])e[SKIN_BY_ID[preview].slot]=preview;
+  for(const slot of Object.keys(SLOT_EL)){const g=$(SLOT_EL[slot]);if(g)g.innerHTML=e[slot]?`<use href="#sk-${e[slot]}"/>`:''}
+}
 
 /* ====================== confetti ====================== */
 const cv=$('#confetti'), c2=cv.getContext('2d');
@@ -202,40 +209,68 @@ function tickC(){
 
 /* ====================== HUD ====================== */
 let streak=0;
-const levelOf=xp=>Math.floor(Math.sqrt(xp/25))+1, lvFloor=l=>25*(l-1)*(l-1);
-const LV_TITLES=['Praktikant','Azubi','Sachbearbeiter','Buchhalter','Kalkulator','Controller','Abteilungsleiter','Prokurist','Geschäftsführer','Fuchs des Jahres'];
-const LV_INFO=['Du lernst die Grundbegriffe kennen.','Die ersten Rechnungen sitzen.','Investitionsarten und Finanzierungsformen kennst du.','Du erkennst Kosten, Zinsen und Abschreibungen sicher.','Kostenvergleich und Gewinnvergleich gelingen dir.','Rentabilität und Amortisation sind kein Problem mehr.','Du beurteilst Bilanzkennzahlen mit Richtwerten.','Tilgungspläne und Disagio rechnest du im Schlaf.','Du triffst begründete Entscheidungen.','Höchster Rang. Du bist bereit für die Klassenarbeit.'];
+const rankNow=()=>rankOf(levelOf(P.xp)), perks=()=>perksAt(rankNow()), coins=()=>balance(P.xp,P.owned);
+const xpBoost=n=>Math.round(n*(1+perks().xp/100));
+const unlocks=r=>SKINS.filter(k=>k.minRank===r);
+const tierOf=r=>r>=12?'gold':r>=8?'fox':r>=4?'blue':'gray';
 function renderRanks(){
-  const l=levelOf(P.xp),cur=Math.min(l,10),now=$('#rkNow'),list=$('#rkList');
+  const l=levelOf(P.xp),r=rankOf(l),max=l>=MAX_LEVEL,now=$('#rkNow'),list=$('#rkList');
   now.replaceChildren();list.replaceChildren();
-  const top=l>=10,nextFloor=lvFloor(Math.min(l,10)+1),curFloor=lvFloor(Math.min(l,10));
-  const h=el('div','rk-nowh');h.append(el('b','',LV_TITLES[cur-1]),el('span','',`Level ${l} · ${P.xp} XP`));
-  const bar=el('div','rk-bar'),fi=el('i');fi.style.width=top?'100%':clamp((P.xp-curFloor)/(nextFloor-curFloor)*100,0,100)+'%';bar.append(fi);
-  const t=el('p','rk-nowp',top?'Du hast den höchsten Rang erreicht. Weitere Level sammelst du trotzdem.':`Noch ${nextFloor-P.xp} XP bis ${LV_TITLES[cur]} (Level ${cur+1}).`);
-  now.append(h,bar,t);
-  LV_TITLES.forEach((name,i)=>{
-    const lv=i+1,fl=lvFloor(lv),done=P.xp>=fl,isCur=lv===cur;
-    const tier=lv>=10?'gold':lv>=7?'fox':lv>=4?'blue':'gray';
-    const it=el('div','rk '+tier+(done?' done':' locked')+(isCur?' cur':''));
-    const badge=el('div','rk-badge',String(lv));
+  const a=lvFloor(l),b=lvFloor(l+1);
+  const h=el('div','rk-nowh');h.append(el('b','',RANKS[r-1].name),el('span','',`Level ${l} von ${MAX_LEVEL} · ${P.xp.toLocaleString('de-DE')} XP`));
+  const bar=el('div','rk-bar'),fi=el('i');fi.style.width=(max?100:clamp((P.xp-a)/(b-a)*100,0,100))+'%';bar.append(fi);
+  let txt;
+  if(max)txt='Höchstes Level erreicht. Weitere XP zählen trotzdem für die Bestenliste.';
+  else{
+    txt=`Noch ${(b-P.xp).toLocaleString('de-DE')} XP bis Level ${l+1}. Das bringt dir ${levelCoins(l+1)} Coins.`;
+    if(rankOf(l+1)>r)txt+=` Mit Level ${l+1} wirst du ${RANKS[r].name}: ${RANKS[r].perk}`;
+    else txt+=` Noch ${lastLevelOf(r)-l} Level bis zum nächsten Rang (${RANKS[r].name}).`;
+  }
+  now.append(h,bar,el('p','rk-nowp',txt));
+  const pk=el('div','rk-active');pk.append(el('b','','Deine Perks'));
+  const ul=el('ul','');RANKS.slice(0,r).forEach(x=>{if(x.perk)ul.append(el('li','',x.perk))});pk.append(ul);now.append(pk);
+  RANKS.forEach((rk,i)=>{
+    const rn=i+1,first=firstLevelOf(rn),fl=lvFloor(first),done=l>=first,isCur=rn===r;
+    const it=el('div','rk '+tierOf(rn)+(done?' done':' locked')+(isCur?' cur':''));
+    const badge=el('div','rk-badge',String(rn));
     const body=el('div','rk-body');
-    const nm=el('b','',name);if(isCur)nm.append(el('span','rk-tag','Dein Rang'));
-    const tasks=fl?Math.ceil(fl/11):0;
-    body.append(nm,el('span','rk-info',LV_INFO[i]),el('span','rk-need',fl===0?'Startrang':`Ab ${fl} XP · etwa ${tasks} richtig gelöste Aufgaben`));
-    const st=el('div','rk-state',done?(isCur?'Aktuell':'Erreicht'):`Noch ${fl-P.xp} XP`);
+    const nm=el('b','',rk.name);if(isCur)nm.append(el('span','rk-tag','Dein Rang'));
+    body.append(nm,el('span','rk-info',rk.info),
+      el('span','rk-need',`Level ${first} bis ${lastLevelOf(rn)} · ${fl===0?'Startrang':`ab ${fl.toLocaleString('de-DE')} XP`}${rn>1?` · Prämie ${rankBonus(rn)} Coins`:''}`));
+    const pe=el('span','rk-perk');pe.append(el('i','','Perk'),document.createTextNode(' '+rk.perk));body.append(pe);
+    const un=unlocks(rn);
+    if(un.length)body.append(el('span','rk-skins','Neu im Shop: '+un.map(k=>k.name+(k.pro?' (Pro)':'')).join(', ')));
+    const st=el('div','rk-state',done?(isCur?'Aktuell':'Erreicht'):`Noch ${(fl-P.xp).toLocaleString('de-DE')} XP`);
     it.append(badge,body,st);list.append(it);
   });
 }
 function hud(){
-  const l=levelOf(P.xp),a=lvFloor(l),b=lvFloor(l+1),p=clamp((P.xp-a)/(b-a)*100,0,100);
-  $('#lvlName').textContent=LV_TITLES[Math.min(l-1,LV_TITLES.length-1)];$('#lvlNum').textContent=`Lv ${l} · ${P.xp} XP`;
+  const l=levelOf(P.xp),r=rankOf(l),max=l>=MAX_LEVEL,a=lvFloor(l),b=lvFloor(l+1),p=max?100:clamp((P.xp-a)/(b-a)*100,0,100);
+  $('#lvlName').textContent=RANKS[r-1].name;$('#lvlNum').textContent=`Lv ${l} · ${P.xp.toLocaleString('de-DE')} XP`;
   $('#xpfill').style.width=p+'%';$('#xpbar').setAttribute('aria-valuenow',Math.round(p));$('#streakN').textContent=streak;
+  $('#coinN').textContent=coins().toLocaleString('de-DE');
   $('#stAns').textContent=P.answered;$('#stRate').textContent=P.answered?Math.round(P.first/P.answered*100)+'%':'0%';$('#stXp').textContent=P.xp;
+  stage.dataset.aura=perks().aura?'1':'0';
 }
-function addXp(n){
+// n ist schon mit dem XP-Perk verrechnet, wenn boosted=true (dann wurde der Wert auch so angezeigt).
+function addXp(n,boosted){
+  if(!boosted)n=xpBoost(n);
   const before=levelOf(P.xp);P.xp+=n;const after=levelOf(P.xp);save();hud();
-  if(after>before){sfx.level();celebrate(3600,`Level-up! Du bist jetzt ${LV_TITLES[Math.min(after-1,9)]}.`)}
+  if(after>before)levelUp(before,after);
   return after>before;
+}
+function levelUp(a,b){
+  let gain=0;for(let l=a+1;l<=b;l++)gain+=levelCoins(l);
+  const r0=rankOf(a),r1=rankOf(b);
+  sfx.level();
+  if(r1>r0){
+    celebrate(5200,`Rang-Aufstieg! Du bist jetzt ${RANKS[r1-1].name}.`);
+    toast(`Neuer Rang: ${RANKS[r1-1].name} (Level ${b}). +${gain} Coins. Neuer Perk: ${RANKS[r1-1].perk}`,'rank',9000);
+  }else{
+    celebrate(3600,`Level ${b}! Das gibt ${gain} Coins.`);
+    toast(`Level ${b} erreicht: +${gain} Coins`,'ok');
+  }
+  Shop.refresh();
 }
 
 /* ====================== navigation ====================== */
@@ -247,6 +282,7 @@ function showView(v){
 function go(name){
   if(name==='admin'&&!isAdmin())name='learn';
   if(navName==='race'&&name!=='race')Race.pause();
+  if(navName==='shop'&&name!=='shop')Shop.leave();
   navName=name;$$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===name?'page':'false'));
   if(name==='learn'){if(!T.active)buildHome();showView(T.active?'quiz':'home')}
   else if(name==='stats'){renderStats('nav');showView('stats')}
@@ -257,6 +293,7 @@ function go(name){
   if(name==='admin')Admin.render();
   if(name==='ranks')renderRanks();
   if(name==='board')Board.open();
+  if(name==='shop')Shop.open();
   if(name==='lab')Lab.render();
   if(name==='learn'&&!T.active){buildHome()}
 }
@@ -277,12 +314,11 @@ function applyPro(){
   $('#navAdmin').hidden=!adm;
   $('#codeCard').hidden=adm;
   $('#proState').textContent=adm?'Admin-Zugang aktiv. Alle Pro-Funktionen sind freigeschaltet.':pro?'Pro ist aktiv. Danke!':'';
-  $('#outfitCard').style.opacity=pro?'1':'.55';$$('#skins button').forEach(b=>b.disabled=!pro);
   $('#accEmail').textContent=acct?acct.email:'';
   $('#accRole').textContent=adm?'Admin':pro?'Pro':'Free';
   const nm=$('#accName');if(acct&&document.activeElement!==nm)nm.value=acct.display_name||'';
   $('#acctName').textContent=(acct&&acct.display_name)||'Konto';$('#acctInit').textContent=((acct&&(acct.display_name||acct.email))||'F').trim().charAt(0).toUpperCase();
-  $('#statProBtn').hidden=pro;applySkin();
+  $('#statProBtn').hidden=pro;applyOutfit();Shop.refresh();
   if(Race.ready)Race.paintSw();
 }
 /* Code einlösen (Prüfung nur auf dem Server, in der Edge Function) */
@@ -314,7 +350,7 @@ $('#codeForm').addEventListener('submit',async e=>{
   if(r&&r.error==='wrong_code'){codeMsg(`Dieser Code stimmt nicht. Noch ${r.remaining} Versuch${r.remaining===1?'':'e'}, dann wird die Eingabe für einige Minuten gesperrt.`,true);$('#codeIn').select();return}
   codeMsg(CODE_ERR[r&&r.error]||CODE_ERR.server,true);
 });
-$('#skins').addEventListener('click',e=>{const b=e.target.closest('button[data-skin]');if(!b||!isPro())return;P.skin=b.dataset.skin;save();applySkin();sfx.pop();say(b.dataset.skin==='none'?'Wieder ganz Fuchs.':'Steht mir, oder?')});
+$('#coinChip').addEventListener('click',()=>go('shop'));
 $('#acct').addEventListener('click',()=>go('pro'));
 {const lv=$('#hud .lvl');lv.tabIndex=0;lv.setAttribute('role','button');lv.setAttribute('aria-label','Alle Ränge ansehen');lv.style.cursor='pointer';lv.addEventListener('click',()=>go('ranks'));lv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go('ranks')}})}
 $('#statProBtn').addEventListener('click',()=>go('pro'));
@@ -370,7 +406,7 @@ function nextUnit(){
 }
 function resetT(mode,topic){
   clearInterval(T.timerId);
-  Object.assign(T,{active:true,mode,topic,lvl:1,cc:0,done:0,queue:[],recentGids:[],retry:[],cur:null,attempt:0,locked:false,batch:[],exam:[],answers:[],idx:0,xp:0,timerId:null,log:[]});
+  Object.assign(T,{active:true,mode,topic,jokers:perks().joker,shield:perks().shield,saved:false,lvl:1,cc:0,done:0,queue:[],recentGids:[],retry:[],cur:null,attempt:0,locked:false,batch:[],exam:[],answers:[],idx:0,xp:0,timerId:null,log:[]});
   streak=0;cap(false);hud();
 }
 function startTrain(topic,mode='train'){
@@ -378,7 +414,7 @@ function startTrain(topic,mode='train'){
   showView('quiz');sfx.pop();nextQuestion();
 }
 function nextQuestion(){
-  T.attempt=0;T.locked=false;
+  T.attempt=0;T.locked=false;T.saved=false;
   if(T.mode==='exam'){T.cur=T.exam[T.idx]}else T.cur=nextUnit();
   renderQ();
 }
@@ -401,10 +437,22 @@ function renderQ(){
     b.append(el('span','k',String.fromCharCode(65+i)),el('span','',t));
     b.insertAdjacentHTML('beforeend','<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"></svg>');opts.append(b);
   });
-  $('#hintBox').hidden=true;$('#fb').hidden=true;
+  $('#hintBox').hidden=true;$('#fb').hidden=true;paintJoker();
   $('#quitBtn').textContent=exam?'Prüfung abbrechen':'Training beenden';
   setAnim('think',2200);say(exam?'Konzentration. Ich schaue nur zu.':rnd(LINES.think));
 }
+function paintJoker(){
+  const b=$('#jokerBtn'),has=perks().joker>0&&T.mode!=='exam';
+  b.hidden=!has;if(!has)return;
+  b.disabled=T.jokers<=0||T.attempt>0||T.locked;
+  b.textContent=T.jokers>0?`Joker: falsche Antwort ausblenden (${T.jokers})`:'Joker aufgebraucht';
+}
+$('#jokerBtn').addEventListener('click',()=>{
+  if(T.jokers<=0||T.locked||T.attempt>0||T.mode==='exam')return;
+  const q=T.cur,opts=$$('.opt').filter((b,k)=>k!==q.a&&!b.disabled);
+  if(opts.length<2)return;
+  const b=rnd(opts);b.disabled=true;b.classList.add('dim','joker-out');T.jokers--;paintJoker();sfx.pop();say('Joker! Eine falsche Antwort ist raus.');
+});
 $('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)choose(+b.dataset.i)});
 addEventListener('keydown',e=>{
   if(document.body.classList.contains('chat-open')){if(e.key==='Escape')closeChat();return}
@@ -427,7 +475,9 @@ function choose(i){
   }else if(T.attempt===0){
     T.attempt=1;const b=$$('.opt')[i];b.disabled=true;mark(i,'is-bad');
     const hb=$('#hintBox');hb.replaceChildren(el('b','','Noch ein Versuch. '),document.createTextNode('Hinweis: '+q.h));hb.hidden=false;
-    boom();say(rnd(LINES.bad));streak=0;hud();
+    boom();say(rnd(LINES.bad));
+    if(T.shield>0&&streak>0){T.shield--;T.saved=true;toast(`Serien-Schutz: Deine Serie von ${streak} bleibt (noch ${T.shield} frei).`,'ok')}else streak=0;
+    hud();paintJoker();
     adapt(false);
   }else{
     T.locked=true;$$('.opt').forEach((b,k)=>{b.disabled=true;if(k===q.a)b.classList.add('is-ok');});mark(i,'is-bad');mark(q.a,'is-ok');
@@ -449,9 +499,9 @@ function finishQ(res){
   const fb=$('#fb');fb.replaceChildren();$('#hintBox').hidden=true;
   let gain=0;
   if(res==='first'){streak++;gain=8+2*q.d+Math.min(streak-1,5)*2;if(T.attempt===0)adapt(true)}
-  else if(res==='second'){gain=4;streak=0}
+  else if(res==='second'){gain=4;if(!T.saved)streak=0}
   else{streak=0;T.retry.push({gid:q.gid,t:q.t,d:q.d,at:T.done})}
-  T.xp+=gain;T.done++;T.batch.push(res==='first'?1:0);if(T.batch.length>10)T.batch=T.batch.slice(-10);
+  gain=xpBoost(gain);T.xp+=gain;T.done++;T.batch.push(res==='first'?1:0);if(T.batch.length>10)T.batch=T.batch.slice(-10);
   T.log.push({q,res});
   fb.className='fb '+(res==='fail'?'bad':'ok');
   fb.append(el('h3','',res==='first'?`Gebucht! +${gain} XP`:res==='second'?`Richtig im zweiten Versuch. +${gain} XP`:'Storno! Das war leider falsch.'));
@@ -466,7 +516,7 @@ function finishQ(res){
   if(q.k!=='wissen'){const jb=el('button','btn','Meine Begründung prüfen');jb.type='button';jb.addEventListener('click',()=>openChat('Meine Begründung für die Entscheidung: ',false));row.append(jb)}
   fb.append(row);fb.hidden=false;
   const segs=$$('#segs i'),n=(T.done-1)%10;if(segs[n])segs[n].className=res==='first'?'ok':'bad';
-  const lvl=addXp(gain);
+  const lvl=addXp(gain,true);
   if(res==='first'){
     sfx.ok();
     if(!lvl){
@@ -572,7 +622,7 @@ function finishExam(){
   T.exam.forEach((q,i)=>{const a=T.answers[i],good=a===q.a;if(good)ok++;recordStat(q,good);miss.push({q,a,good})});
   const p=ok/n*100,note=NOTES.find(x=>p>=x[0]);
   P.exams.push({ts:Date.now(),ok,n,note:note[1]});if(P.exams.length>20)P.exams.shift();
-  const gain=ok*6+(note[1]<=2?20:0);addXp(gain);save();
+  const gain=xpBoost(ok*6+(note[1]<=2?20:0));addXp(gain,true);save();
   $('#resTopic').textContent='Prüfungssimulation';$('#resScore').textContent=`${ok}/${n}`;
   $('#resH').textContent=`Note ${note[1]} (${note[2]})`;
   $('#resText').textContent=`${nf(p,2)} % der Punkte. Bewertung nach IHK-Notenschlüssel. Du bekommst ${gain} XP.`;
@@ -646,11 +696,12 @@ let samplePromise=null, sampleFn=null, opener=null, busy=false;
 try{
   if(window.claude&&claude.use){samplePromise=Promise.resolve(claude.use('sample')).then(s=>{sampleFn=s||null;paintAI();return sampleFn}).catch(()=>null)}
 }catch(e){}
-function aiLeft(){if(isPro())return Infinity;if(P.ai.day!==today())P.ai={day:today(),n:0};return Math.max(0,5-P.ai.n)}
+const aiCap=()=>5+perks().ai;
+function aiLeft(){if(isPro())return Infinity;if(P.ai.day!==today())P.ai={day:today(),n:0};return Math.max(0,aiCap()-P.ai.n)}
 function paintAI(){
   const on=!!sampleFn,left=aiLeft();
   $('#aiDot').className=on&&left>0?'':'off';
-  $('#aiState').textContent=!on?'Wissensbuch-Modus · Formeln, Begriffe, Tipps':left>0?(isPro()?'KI online · unbegrenzt (Pro)':`KI online · heute noch ${left} von 5 Fragen`):'Tageslimit erreicht · Wissensbuch-Modus (Pro: unbegrenzt)';
+  $('#aiState').textContent=!on?'Wissensbuch-Modus · Formeln, Begriffe, Tipps':left>0?(isPro()?'KI online · unbegrenzt (Pro)':`KI online · heute noch ${left} von ${aiCap()} Fragen`):'Tageslimit erreicht · Wissensbuch-Modus (Pro: unbegrenzt)';
 }
 function rich(parent,text){
   parent.replaceChildren();let ul=null;
@@ -767,7 +818,7 @@ async function sendChat(){
   const node=addMsg('bot',null);node.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
   talking(true);setAnim(taskOpen()?'think':'idle',0);
   let answer=null,useAI=!examRunning()&&aiLeft()>0;
-  if(!useAI&&!examRunning()&&sampleFn&&aiLeft()===0)addMsg('bot','Dein Tageslimit von 5 KI-Fragen ist erreicht. Mit Pro fragst du unbegrenzt. Bis dahin antworte ich aus dem Wissensbuch.','note');
+  if(!useAI&&!examRunning()&&sampleFn&&aiLeft()===0)addMsg('bot',`Dein Tageslimit von ${aiCap()} KI-Fragen ist erreicht. Mit Pro fragst du unbegrenzt, höhere Ränge geben dir mehr Fragen am Tag. Bis dahin antworte ich aus dem Wissensbuch.`,'note');
   if(useAI){
     try{answer=await aiAnswer(text,node);if(answer!=null&&sampleFn&&!isPro()){P.ai.n++;save()}}
     catch(err){if(err&&err.code==='rate_limited'){rich(node,'Gerade sind zu viele Fragen unterwegs. Warte kurz. Solange antworte ich aus dem Wissensbuch:\n'+localAnswer(text));answer='x'}}
@@ -1058,8 +1109,9 @@ const Chessui=(()=>{
       const why={stalemate:'Patt',insufficient:'Zu wenig Material',fifty:'50-Züge-Regel',repetition:'Dreifache Stellungswiederholung'}[st.result];
       msg=`Remis: ${why}.`;xp=15;P.chess.d++;setAnim('wave',2000);say('Unentschieden. Fair gespielt.');
     }
+    xp=xpBoost(xp);
     status(msg+(xp?` +${xp} XP`:''),st.winner===1?'win':'');
-    if(xp&&!paid){paid=true;addXp(xp)}else save();
+    if(xp&&!paid){paid=true;addXp(xp,true)}else save();
   }
   function undo(){
     if(!requirePro('„Zug zurück“'))return;
@@ -1154,10 +1206,10 @@ const Race=(()=>{
     running=false;over=true;st.crashed=true;cancelAnimationFrame(raf);
     boom();const dist=Math.floor(st.Z);
     const rec=dist>(P.raceBest||0);if(rec){P.raceBest=dist}
-    const xp=Math.min(40,Math.floor(dist/300)+st.coinN);
+    const xp=xpBoost(Math.min(40,Math.floor(dist/300)+st.coinN));
     draw();hud();
     ov(true,'Crash!',`${nf(dist,0)} m gefahren, ${st.coinN} € eingesammelt. ${rec?'Neuer Rekord! ':''}+${xp} XP`,'Nochmal fahren');
-    paintSw();if(xp>0)addXp(xp);else save();
+    paintSw();if(xp>0)addXp(xp,true);else save();
     if(rec&&dist>300)celebrate(2800,'Neuer Rekord! Du fährst wie ein Börsenprofi.');
   }
   function hud(){
@@ -1371,12 +1423,86 @@ const Calc=(()=>{
   return{open,close,toggle,get isOpen(){return isOpen}};
 })();
 
+/* ====================== Shop ====================== */
+// Skins kauft man mit Coins. Coins gibt es bei jedem Level-Up (siehe src/lib/progress.js), nichts davon wird extra gespeichert.
+const Shop=(()=>{
+  let tab='all';
+  const CROP={head:'96 8 208 140',face:'96 112 208 120',neck:'120 226 160 136',back:'10 190 380 220'};
+  const card=k=>$(`#shopGrid [data-id="${k}"]`);
+  function thumb(k){
+    const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    sv.setAttribute('viewBox',CROP[k.slot]);sv.setAttribute('aria-hidden','true');sv.setAttribute('class','sk-thumb');
+    const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#sk-'+k.id);sv.append(u);return sv;
+  }
+  function refresh(){
+    const c=coins(),l=levelOf(P.xp);
+    $('#shopCoins').textContent=c.toLocaleString('de-DE');
+    $('#shopNext').textContent=l>=MAX_LEVEL?'Höchstes Level erreicht.':`Nächstes Level-Up (Level ${l+1}): +${levelCoins(l+1)} Coins`;
+    $('#shopRank').textContent=`Rang: ${RANKS[rankNow()-1].name}`;
+    if(navName!=='shop')return;
+    const g=$('#shopGrid');g.replaceChildren();
+    SKINS.filter(k=>tab==='all'||k.slot===tab).forEach((k,i)=>{
+      const own=P.owned.includes(k.id),worn=P.equip[k.slot]===k.id,tried=preview===k.id,chk=canBuy(k.id,{xp:P.xp,owned:P.owned,pro:isPro()});
+      const it=el('div','skin'+(own?' own':'')+(worn?' worn':'')+(tried?' tried':'')+(!own&&!chk.ok&&chk.reason!=='coins'?' locked':''));
+      it.dataset.id=k.id;it.style.setProperty('--i',Math.min(i,10));
+      const th=el('div','sk-th');th.append(thumb(k));
+      if(k.pro)th.append(el('span','sk-pro','PRO'));
+      const body=el('div','sk-body');
+      body.append(el('b','',k.name),el('span','sk-slot',SLOTS[k.slot]),el('span','sk-desc',k.desc));
+      const price=el('div','sk-price');
+      if(own)price.append(el('span','sk-state',worn?'Angezogen':'Im Besitz'));
+      else{price.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.500 9.500h4a1.800 1.800 0 0 1 0 3.600h-3a1.800 1.800 0 0 0 0 3.600h4.500"/></svg>';price.append(el('b','',k.price.toLocaleString('de-DE')))}
+      const note=!own&&!chk.ok?el('span','sk-note '+chk.reason,chk.text):null;
+      const row=el('div','sk-row');
+      if(own){const b=el('button','btn sm'+(worn?'':' blue'),worn?'Ausziehen':'Anziehen');b.type='button';b.dataset.act='wear';row.append(b)}
+      else{
+        const t=el('button','btn sm',tried?'Anprobe aus':'Anprobe');t.type='button';t.dataset.act='try';row.append(t);
+        const b=el('button','btn sm primary','Kaufen');b.type='button';b.dataset.act='buy';b.disabled=!chk.ok;row.append(b);
+      }
+      body.append(price);if(note)body.append(note);body.append(row);
+      it.append(th,body);g.append(it);
+    });
+    reveal();
+  }
+  async function buy(id){
+    const k=SKIN_BY_ID[id],chk=canBuy(id,{xp:P.xp,owned:P.owned,pro:isPro()});
+    if(!chk.ok){toast(chk.text,'bad');return}
+    if(!await askConfirm(`${k.name} kaufen?`,`Das kostet ${k.price.toLocaleString('de-DE')} Coins. Danach hast du noch ${(coins()-k.price).toLocaleString('de-DE')} Coins.`,'Kaufen'))return;
+    const again=canBuy(id,{xp:P.xp,owned:P.owned,pro:isPro()});if(!again.ok){toast(again.text,'bad');return}
+    P.owned.push(id);P.equip[k.slot]=id;preview=null;save();hud();applyOutfit();refresh();
+    sfx.coin();celebrate(2600,`${k.name}! Steht mir richtig gut.`);toast(`${k.name} gekauft und angezogen`,'ok');
+  }
+  function wear(id){
+    const k=SKIN_BY_ID[id];if(!P.owned.includes(id))return;
+    const on=P.equip[k.slot]===id;P.equip[k.slot]=on?'':id;preview=null;save();applyOutfit();refresh();sfx.pop();
+    say(on?`${k.name} liegt im Schrank.`:`${k.name} sitzt perfekt.`);
+  }
+  function tryOn(id){
+    const k=SKIN_BY_ID[id];preview=preview===id?null:id;applyOutfit();refresh();sfx.pop();
+    if(preview)say(`So würde mir ${k.name} stehen. Gefällt es dir?`);
+  }
+  $('#shopGrid').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;
+    const id=b.closest('.skin').dataset.id;
+    if(b.dataset.act==='buy')buy(id);else if(b.dataset.act==='wear')wear(id);else tryOn(id);
+  });
+  $('#shopTabs').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-slot]');if(!b)return;tab=b.dataset.slot;
+    $$('#shopTabs button').forEach(x=>x.setAttribute('aria-selected',x===b));refresh();
+  });
+  return{
+    open(){refresh();say(coins()>=Math.min(...SKINS.map(k=>k.price))?'Willkommen im Shop! Du hast Coins zum Ausgeben.':'Willkommen im Shop! Coins bekommst du bei jedem Level-Up.')},
+    leave(){if(preview){preview=null;applyOutfit()}},
+    refresh,
+  };
+})();
+
 /* ====================== Bestenliste ====================== */
 const Board=(()=>{
   const SORTS={xp:{label:'XP',unit:'XP',val:r=>r.xp},race:{label:'Rennspiel',unit:'Punkte',val:r=>r.race_best},chess:{label:'Schach',unit:'Siege',val:r=>r.chess_wins}};
   let sort='xp',rows=[],seq=0,pollT=null,celebrated=false;
   const list=()=>$('#bdList');
-  const rankTitle=x=>LV_TITLES[Math.min(levelOf(x)-1,LV_TITLES.length-1)];
+  const rankTitle=x=>RANKS[rankOf(levelOf(x))-1].name;
   const initial=n=>(String(n||'?').replace(/^Fuchs-/,'F').trim().charAt(0)||'?').toUpperCase();
   const visible=()=>!acct||acct.show_on_board!==false;
 

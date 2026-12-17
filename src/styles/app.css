@@ -558,9 +558,9 @@ body.shake .app{animation:shakeScreen .55s cubic-bezier(.36,.07,.19,.97)}
 .skins button[aria-pressed=true]{background:var(--cobalt);color:#fff}
 
 /* fox skins */
-.fox .sk-glasses,.fox .sk-crown{display:none}
-[data-skin=glasses] .sk-glasses,[data-skin=crown] .sk-crown{display:block}
-[data-skin=cap] .cap{display:block}
+
+
+
 .view-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .view-h h1{font-size:clamp(30px,4.4vw,46px);font-weight:800}
 .view-h p{color:var(--muted);max-width:56ch;margin-top:8px}
@@ -604,3 +604,6 @@ body.shake .app{animation:shakeScreen .55s cubic-bezier(.36,.07,.19,.97)}
 .gp{border:0;border-radius:99px;padding:9px 16px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px}
 .gp:hover{background:rgba(255,255,255,.3)}
 .gate-or{text-align:center;opacity:.7;font-size:14px}
+
+/* Finnys Skins: der Hut verschwindet, solange Finny seine Doktormütze trägt */
+[data-cap="1"] .slot-head{display:none}
