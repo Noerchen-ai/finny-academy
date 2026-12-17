@@ -25,15 +25,15 @@ otp_expiry = 900
 # Max. Mails pro Adresse und Zeitraum
 max_frequency = "60s"
 
-# Mail-Vorlagen: Supabase erlaubt das Ändern der Vorlagen erst, wenn ein eigener SMTP-Anbieter eingerichtet ist.
-# Nach dem Einrichten von SMTP diese Zeilen wieder aktivieren (die Dateien liegen in supabase/templates/):
-# [auth.email.template.confirmation]
-# subject = "Dein Anmelde-Code für Finny Academy"
-# content_path = "./supabase/templates/confirmation.html"
-#
-# [auth.email.template.magic_link]
-# subject = "Dein Anmelde-Code für Finny Academy"
-# content_path = "./supabase/templates/magic_link.html"
+# Mail-Vorlagen mit dem 6-stelligen Code (Dateien in supabase/templates/).
+# Supabase erlaubt eigene Vorlagen erst, wenn ein eigener SMTP-Anbieter eingerichtet ist.
+[auth.email.template.confirmation]
+subject = "Dein Anmelde-Code für Finny Academy"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Dein Anmelde-Code für Finny Academy"
+content_path = "./supabase/templates/magic_link.html"
 
 [functions.redeem-code]
 # Die Funktion prüft das Anmelde-Token selbst (und braucht den Aufrufer-Status für die Fehlermeldung).
