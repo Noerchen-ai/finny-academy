@@ -12,10 +12,10 @@ Lerntrainer für die Klassenarbeit „Investition und Finanzierung“ mit dem Le
 | Was | Wo | Geheim? |
 |---|---|---|
 | Seite (HTML, JS, CSS) | GitHub Pages | nein |
-| Project URL und anon/publishable key | GitHub Secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, werden beim Bauen eingefügt | öffentlich gedacht, trotzdem im Secret |
+| Project URL und anon/publishable key | stehen in `.github/workflows/deploy.yml` und werden beim Bauen eingefügt | nein, öffentlich gedacht (der Schutz kommt von Row Level Security) |
 | Konten, Fortschritt, Einstellungen, Rolle, Tarif | Supabase Datenbank, geschützt durch Row Level Security | – |
 | Admin-Code | Supabase Secret `ADMIN_CODE`, nur in der Edge Function `redeem-code` | **ja** |
-| Zugriffstoken für das automatische Einspielen | GitHub Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` | **ja** |
+| Zugriffstoken für das automatische Einspielen | GitHub Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` | **ja** |
 
 Den `service_role` key brauchst du nie selbst. Die Edge Function bekommt ihn von Supabase automatisch. Gib ihn niemandem und schreib ihn nirgends hin.
 
@@ -28,22 +28,15 @@ Den `service_role` key brauchst du nie selbst. Die Edge Function bekommt ihn von
 
 ### 2. Anmeldung per E-Mail-Code einrichten
 1. **Authentication → Providers → Email**: eingeschaltet lassen, **Confirm email** an.
-2. **Authentication → Email Templates**: Bei **Confirm signup** und bei **Magic Link** im Text `{{ .Token }}` einfügen, zum Beispiel:
-   ```html
-   <h2>Dein Code für Finny Academy</h2>
-   <p>Gib diesen Code auf der Seite ein: <b>{{ .Token }}</b></p>
-   ```
-3. **Authentication → URL Configuration**: Site URL auf die Adresse der Seite setzen: `https://noerchen-ai.github.io/finny-academy/`
-4. **Eigener Mailversand (wichtig):** Der eingebaute Versand von Supabase schickt nur wenige Mails pro Stunde und nur an Teammitglieder. Unter **Authentication → SMTP Settings** einen eigenen Anbieter eintragen (zum Beispiel Brevo mit kostenlosem Tarif). Ohne das können sich nicht mehrere Leute anmelden.
+2. **Mail-Vorlagen** (mit dem 6-stelligen Code) liegen in `supabase/templates/` und werden über `supabase/config.toml` automatisch eingespielt. Das klappt erst, wenn Schritt 4 (SMTP) erledigt ist.
+3. **Authentication → URL Configuration**: Site URL steht in `supabase/config.toml` und wird automatisch gesetzt: `https://noerchen-ai.github.io/finny-academy/`
+4. **Eigener Mailversand (wichtig):** Der eingebaute Versand von Supabase schickt nur wenige Mails pro Stunde und nur an Teammitglieder. Unter **Authentication → SMTP Settings** einen eigenen Anbieter eintragen (zum Beispiel Gmail mit App-Passwort: `smtp.gmail.com`, Port 465, oder Brevo mit kostenlosem Tarif). Ohne das können sich nicht mehrere Leute anmelden. Diese Zugangsdaten stehen nur im Supabase-Dashboard.
 
 ### 3. Secrets setzen
 **GitHub** (Repo → Settings → Secrets and variables → Actions → New repository secret):
 
 | Name | Wert |
 |---|---|
-| `SUPABASE_URL` | Project URL |
-| `SUPABASE_ANON_KEY` | anon / publishable key |
-| `SUPABASE_PROJECT_REF` | der Teil der Project URL vor `.supabase.co` |
 | `SUPABASE_DB_PASSWORD` | das Datenbank-Passwort aus Schritt 1 |
 | `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access Tokens → Generate new token |
 
